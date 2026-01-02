@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>台麻起始牌計算器</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5efe6;
+        --bg-accent: #f0e1c6;
+        --ink: #1c1b18;
+        --muted: #6b6458;
+        --card: #fff8ee;
+        --accent: #c04c2b;
+        --accent-2: #2f6b5f;
+        --accent-3: #a0863a;
+        --ring: rgba(192, 76, 43, 0.2);
+        --shadow: 0 18px 40px rgba(40, 32, 20, 0.16);
+        --soft-shadow: 0 8px 18px rgba(40, 32, 20, 0.12);
+        --radius: 18px;
+        --font-display: "Bodoni Moda", "Noto Serif TC", "Songti SC", serif;
+        --font-body: "Fraunces", "Noto Serif TC", "PingFang TC", serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 15% 15%, rgba(192, 76, 43, 0.18), transparent 55%),
+          radial-gradient(circle at 85% 10%, rgba(47, 107, 95, 0.2), transparent 50%),
+          radial-gradient(circle at 80% 80%, rgba(160, 134, 58, 0.18), transparent 52%),
+          linear-gradient(135deg, var(--bg), var(--bg-accent));
+        color: var(--ink);
+        font-family: var(--font-body);
+      }
+
+      .page {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 36px 24px 64px;
+        position: relative;
+      }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+
+      .title {
+        display: grid;
+        gap: 6px;
+      }
+
+      .title h1 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(28px, 4vw, 42px);
+        letter-spacing: 1px;
+      }
+
+      .title p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .mode-toggle {
+        display: inline-flex;
+        padding: 6px;
+        background: rgba(255, 255, 255, 0.75);
+        border-radius: 999px;
+        box-shadow: var(--soft-shadow);
+        gap: 6px;
+      }
+
+      .mode-toggle button {
+        border: none;
+        background: transparent;
+        padding: 10px 18px;
+        font-family: var(--font-body);
+        font-size: 14px;
+        border-radius: 999px;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .mode-toggle button.active {
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(192, 76, 43, 0.35);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 22px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card h2 {
+        margin-top: 0;
+        margin-bottom: 14px;
+        font-size: 20px;
+        letter-spacing: 0.5px;
+      }
+
+      .card p {
+        color: var(--muted);
+        margin: 0 0 16px;
+        font-size: 14px;
+      }
+
+      .dice-row {
+        display: flex;
+        gap: 12px;
+        perspective: 800px;
+      }
+
+      .die {
+        flex: 1;
+        background: linear-gradient(145deg, #ffffff 0%, #f3e9da 55%, #e6d8c2 100%);
+        border-radius: 14px;
+        min-height: 80px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        transform-style: preserve-3d;
+        position: relative;
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+        transition: transform 0.2s ease;
+      }
+
+      .die::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border-radius: 12px;
+        background: radial-gradient(circle at 25% 20%, rgba(255, 255, 255, 0.9), transparent 55%);
+        opacity: 0.7;
+        pointer-events: none;
+      }
+
+      .die::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 14px;
+        box-shadow:
+          inset 0 6px 12px rgba(255, 255, 255, 0.6),
+          inset 0 -8px 14px rgba(120, 90, 40, 0.2),
+          0 14px 24px rgba(48, 36, 20, 0.25);
+        opacity: 0.9;
+        pointer-events: none;
+      }
+
+      .die-face {
+        width: 70%;
+        height: 70%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 6px;
+        transform: translateZ(10px);
+      }
+
+      .pip {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: var(--ink);
+        opacity: 0;
+        transform: scale(0.6);
+        transition: opacity 0.15s ease;
+      }
+
+      .die[data-value="1"] .pip:nth-child(5),
+      .die[data-value="2"] .pip:nth-child(1),
+      .die[data-value="2"] .pip:nth-child(9),
+      .die[data-value="3"] .pip:nth-child(1),
+      .die[data-value="3"] .pip:nth-child(5),
+      .die[data-value="3"] .pip:nth-child(9),
+      .die[data-value="4"] .pip:nth-child(1),
+      .die[data-value="4"] .pip:nth-child(3),
+      .die[data-value="4"] .pip:nth-child(7),
+      .die[data-value="4"] .pip:nth-child(9),
+      .die[data-value="5"] .pip:nth-child(1),
+      .die[data-value="5"] .pip:nth-child(3),
+      .die[data-value="5"] .pip:nth-child(5),
+      .die[data-value="5"] .pip:nth-child(7),
+      .die[data-value="5"] .pip:nth-child(9),
+      .die[data-value="6"] .pip:nth-child(1),
+      .die[data-value="6"] .pip:nth-child(3),
+      .die[data-value="6"] .pip:nth-child(4),
+      .die[data-value="6"] .pip:nth-child(6),
+      .die[data-value="6"] .pip:nth-child(7),
+      .die[data-value="6"] .pip:nth-child(9) {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .die.shake {
+        animation: shake 0.35s ease;
+      }
+
+      .die.rolling {
+        animation: roll 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) infinite;
+      }
+
+      .die.rolling:nth-child(1) {
+        animation-delay: 0s;
+      }
+
+      .die.rolling:nth-child(2) {
+        animation-delay: 0.08s;
+      }
+
+      .die.rolling:nth-child(3) {
+        animation-delay: 0.16s;
+      }
+
+      .action {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .button {
+        border: none;
+        background: var(--accent-2);
+        color: #fff;
+        font-family: var(--font-body);
+        padding: 10px 16px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 8px 16px rgba(47, 107, 95, 0.3);
+      }
+
+      .button:hover {
+        transform: translateY(-2px);
+      }
+
+      .input-group {
+        display: grid;
+        gap: 10px;
+      }
+
+      .input-group input {
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        font-size: 16px;
+        font-family: var(--font-body);
+        outline: none;
+        box-shadow: 0 0 0 0 var(--ring);
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+
+      .input-group input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px var(--ring);
+      }
+
+      .error {
+        color: var(--accent);
+        font-size: 13px;
+        min-height: 18px;
+      }
+
+      .results {
+        display: grid;
+        gap: 14px;
+      }
+
+      .result-card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 18px;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        box-shadow: var(--soft-shadow);
+      }
+
+      .result-card strong {
+        font-weight: 600;
+        color: var(--accent-2);
+      }
+
+      .result-line {
+        margin: 0;
+        line-height: 1.6;
+      }
+
+      .tag {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(160, 134, 58, 0.16);
+        color: #6a4f18;
+        font-size: 12px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      .fade-in {
+        animation: float-in 0.6s ease both;
+      }
+
+      @keyframes float-in {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes shake {
+        0% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-6px);
+        }
+        50% {
+          transform: translateX(6px);
+        }
+        75% {
+          transform: translateX(-3px);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes roll {
+        0% {
+          transform: rotateX(0deg) rotateY(0deg) translateY(0) scale(1);
+        }
+        20% {
+          transform: rotateX(140deg) rotateY(60deg) translateY(-10px) scale(1.05);
+        }
+        40% {
+          transform: rotateX(300deg) rotateY(220deg) translateY(6px) scale(0.98);
+        }
+        60% {
+          transform: rotateX(520deg) rotateY(360deg) translateY(-8px) scale(1.06);
+        }
+        80% {
+          transform: rotateX(700deg) rotateY(520deg) translateY(5px) scale(0.99);
+        }
+        100% {
+          transform: rotateX(900deg) rotateY(720deg) translateY(0) scale(1);
+        }
+      }
+
+      @media (max-width: 700px) {
+        .header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .mode-toggle {
+          width: 100%;
+          justify-content: space-between;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="header fade-in">
+        <div class="title">
+          <h1>台麻起始牌計算器</h1>
+          <p>三骰總和決定開門方向與起始牌牆位置</p>
+        </div>
+        <div class="mode-toggle" role="tablist" aria-label="模式切換">
+          <button type="button" class="active" data-mode="dice" role="tab">骰子模式</button>
+          <button type="button" data-mode="manual" role="tab">手動模式</button>
+        </div>
+      </section>
+
+      <section class="layout">
+        <article class="card fade-in" id="dice-panel">
+          <h2>骰子模式</h2>
+          <p>點擊擲骰取得三顆骰子點數與計算結果。</p>
+          <div class="dice-row" aria-live="polite">
+            <div class="die" id="die-1" data-value="1" aria-label="骰子點數 1">
+              <div class="die-face">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </div>
+            </div>
+            <div class="die" id="die-2" data-value="1" aria-label="骰子點數 1">
+              <div class="die-face">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </div>
+            </div>
+            <div class="die" id="die-3" data-value="1" aria-label="骰子點數 1">
+              <div class="die-face">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </div>
+            </div>
+          </div>
+          <div class="action">
+            <button class="button" id="roll-btn" type="button">擲骰</button>
+            <span class="tag" id="dice-sum">總和：-</span>
+          </div>
+        </article>
+
+        <article class="card fade-in hidden" id="manual-panel">
+          <h2>手動模式</h2>
+          <p>輸入三顆骰子總和（3 到 18）。</p>
+          <div class="input-group">
+            <input
+              id="sum-input"
+              type="number"
+              inputmode="numeric"
+              min="3"
+              max="18"
+              placeholder="輸入總和"
+              aria-label="輸入骰子總和"
+            />
+            <span class="error" id="sum-error"></span>
+          </div>
+        </article>
+
+        <article class="card fade-in">
+          <h2>結果</h2>
+          <div class="results" id="result-area">
+            <div class="result-card">
+              <p class="result-line"><strong>起始牌牆：</strong><span id="wall-result">-</span></p>
+              <p class="result-line"><strong>起點：</strong><span id="start-result">-</span></p>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      const modeButtons = document.querySelectorAll(".mode-toggle button");
+      const dicePanel = document.getElementById("dice-panel");
+      const manualPanel = document.getElementById("manual-panel");
+      const rollBtn = document.getElementById("roll-btn");
+      const diceSum = document.getElementById("dice-sum");
+      const diceEls = [
+        document.getElementById("die-1"),
+        document.getElementById("die-2"),
+        document.getElementById("die-3"),
+      ];
+      const sumInput = document.getElementById("sum-input");
+      const sumError = document.getElementById("sum-error");
+      const wallResult = document.getElementById("wall-result");
+      const startResult = document.getElementById("start-result");
+
+      const wallMap = {
+        1: "莊家",
+        2: "下家",
+        3: "對家",
+        0: "上家",
+      };
+
+      function compute(sum) {
+        if (!Number.isFinite(sum) || sum < 3 || sum > 18) {
+          return null;
+        }
+        const mod = sum % 4;
+        const wall = wallMap[mod];
+        if (sum <= 9) {
+          return {
+            sum,
+            wall,
+            start: `右邊留 ${sum}`,
+          };
+        }
+        const k = 18 - sum;
+        return {
+          sum,
+          wall,
+          start: `左邊數來 ${k} 開始拿`,
+        };
+      }
+
+      function updateResults(result) {
+        if (!result) {
+          wallResult.textContent = "-";
+          startResult.textContent = "-";
+          return;
+        }
+        wallResult.textContent = result.wall;
+        startResult.textContent = result.start;
+      }
+
+      let rollTimer = null;
+      let rolling = false;
+
+      function startRolling() {
+        diceEls.forEach((die) => die.classList.add("rolling"));
+      }
+
+      function stopRolling() {
+        diceEls.forEach((die) => die.classList.remove("rolling"));
+      }
+
+      function setDiceValues(values) {
+        values.forEach((value, index) => {
+          const die = diceEls[index];
+          die.classList.remove("shake");
+          void die.offsetWidth;
+          die.classList.add("shake");
+          die.dataset.value = String(value);
+          die.setAttribute("aria-label", `骰子點數 ${value}`);
+        });
+      }
+
+      function rollDice() {
+        if (rolling) {
+          return;
+        }
+        rolling = true;
+        rollBtn.disabled = true;
+        startRolling();
+        const start = Date.now();
+        const durationMs = 900;
+        const intervalMs = 90;
+
+        rollTimer = setInterval(() => {
+          const values = diceEls.map(() => Math.floor(Math.random() * 6) + 1);
+          setDiceValues(values);
+          if (Date.now() - start >= durationMs) {
+            clearInterval(rollTimer);
+            const finalValues = diceEls.map(() => Math.floor(Math.random() * 6) + 1);
+            setDiceValues(finalValues);
+            const sum = finalValues.reduce((total, value) => total + value, 0);
+            diceSum.textContent = `總和：${sum}`;
+            updateResults(compute(sum));
+            stopRolling();
+            rolling = false;
+            rollBtn.disabled = false;
+          }
+        }, intervalMs);
+      }
+
+      function validateManual() {
+        const value = Number(sumInput.value);
+        if (!sumInput.value) {
+          sumError.textContent = "";
+          updateResults(null);
+          return;
+        }
+        const result = compute(value);
+        if (!result) {
+          sumError.textContent = "請輸入 3 到 18 的整數總和。";
+          updateResults(null);
+          return;
+        }
+        sumError.textContent = "";
+        updateResults(result);
+      }
+
+      modeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          modeButtons.forEach((btn) => btn.classList.remove("active"));
+          button.classList.add("active");
+          const mode = button.dataset.mode;
+          dicePanel.classList.toggle("hidden", mode !== "dice");
+          manualPanel.classList.toggle("hidden", mode !== "manual");
+          if (mode === "manual") {
+            sumInput.focus();
+          }
+        });
+      });
+
+      rollBtn.addEventListener("click", rollDice);
+      sumInput.addEventListener("input", validateManual);
+
+      rollDice();
+    </script>
+  </body>
+</html>
